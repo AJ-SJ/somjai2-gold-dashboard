@@ -1,6 +1,5 @@
 """Internal Streamlit counter dashboard for Somjai2 gold shop staff."""
 from io import BytesIO
-import zipfile
 from datetime import datetime
 from html import escape
 from zoneinfo import ZoneInfo
@@ -12,7 +11,7 @@ try:
 except ImportError:
     st_autorefresh = None
 
-from official import IntergoldLiveFeed, latest_bullion, latest_intergold, latest_silver
+from official import latest_bullion, latest_silver
 
 SHOP_NAME = "ห้างทองสมใจ 2"
 SHOP_TAGLINE = "ทองสวย คุณภาพมั่นใจ บริการด้วยความจริงใจ"
@@ -35,12 +34,13 @@ RETAIL_SIZES = [
 RETAIL_SIZE_BY_LABEL = {item["label"]: item for item in RETAIL_SIZES}
 
 OLD_GOLD_TYPES = {
-    "โปร่งเล็ก (ต่ำกว่า 2 บาท)": 3.10,
+    "โปร่งเล็ก (ต่ำกว่า 3 สลึง)": 3.30,
+    "โปร่งเล็ก (มากกว่า 3 สลึง)": 3.10,
     "โปร่งใหญ่ 2 บาทขึ้นไป": 2.70,
     "โปร่งใหญ่ 5 บาทขึ้นไป": 2.55,
     "โปร่งใหญ่ 10 บาทขึ้นไป": 2.48,
-    "ตันเล็ก (ต่ำกว่า 2 บาท)": 1.70,
-    "ตันใหญ่ (2 บาทขึ้นไป)": 1.50,
+    "ตันเล็ก(ต่ำกว่า2บาท) / มังกรฉลุ(ต่ำกว่า2สลึง)": 1.70,
+    "ตันใหญ่ (2 บาทขึ้นไป) / มังกรฉลุ(2สลึงขึ้นไป)": 1.50,
     "งานเครื่องเล็ก": 1.70,
     "งานเครื่องใหญ่": 1.50,
     "แหวนโปร่งเล็ก (ต่ำกว่า 2 สลึง)": 3.00,
@@ -83,7 +83,6 @@ html,body,[class*="css"],.stApp{font-family:'Noto Sans Thai',sans-serif}.stApp{b
 div[data-testid="stNumberInput"] input{background:#fff!important;font-size:1.45rem!important;font-weight:800!important;min-height:60px!important;color:#2d241b!important}div[data-testid="stNumberInput"] button{min-height:60px!important;min-width:48px!important}
 div[data-baseweb="tab-list"] button[data-baseweb="tab"]{color:#3d2a1d!important;font-size:1.02rem!important;font-weight:750!important;opacity:1!important}div[data-baseweb="tab-list"] button[data-baseweb="tab"] p,div[data-baseweb="tab-list"] button[data-baseweb="tab"] span{color:inherit!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"]{color:#ff4b4b!important;border-bottom-color:#ff4b4b!important}div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="false"]{color:#3d2a1d!important}div[data-baseweb="tab-highlight"]{background-color:#ff4b4b!important}
 .silver-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.silver-card{background:linear-gradient(145deg,#fff,#f3f4f6);border:1px solid #d8dce2;border-radius:16px;padding:15px}.silver-label{font-size:.82rem;color:#737983}.silver-value{font-size:1.25rem;font-weight:800;color:#39414b;margin-top:4px}.silver-sub{font-size:.76rem;color:#8a9098;margin-top:3px}.silver-source{margin-top:12px;color:#77695c;font-size:.86rem}.silver-source a{color:#8a5a00;font-weight:700}
-.intergold-board{overflow:hidden;border:1px solid #e2e5e9;border-top:5px solid #d71920;border-radius:18px;background:#fff;box-shadow:0 9px 28px rgba(26,35,50,.08)}.intergold-head,.intergold-row{display:grid;grid-template-columns:1.35fr 1fr 1fr;align-items:center}.intergold-head{background:#f7f8fa;color:#70747a;font-size:1.05rem;font-weight:750}.intergold-head>div,.intergold-row>div{padding:15px 20px}.intergold-row{border-top:1px solid #e7e7e7}.intergold-name{font-size:1.2rem;font-weight:850;color:#292d33}.intergold-detail{font-size:.82rem;color:#6e737b;margin-top:2px}.intergold-price{font-size:1.38rem;font-weight:850;color:#252a30;font-variant-numeric:tabular-nums}.intergold-price.up,.intergold-change.up{color:#08a638}.intergold-price.down,.intergold-change.down{color:#c53d3d}.intergold-change{font-size:.82rem;margin-top:2px;color:#686d73}.intergold-meta{margin-top:13px;color:#77695c;font-size:.88rem}
 .wholesale-name{font-size:1.2rem;font-weight:850;color:#4d2a12;line-height:1.35;margin-top:5px}.wholesale-number{display:inline-block;background:#6f3512;color:#fff;border-radius:99px;padding:4px 10px;font-size:.88rem;font-weight:800;margin-right:8px}.wholesale-deduct{display:inline-block;background:#fff0bd;color:#805500;border-radius:99px;padding:5px 10px;font-weight:800;margin-top:10px}.wholesale-result{background:linear-gradient(145deg,#fffaf0,#fff);border:1px solid #ead8b8;border-radius:15px;padding:12px 15px;min-height:82px}.wholesale-result-label{font-size:.9rem;color:#796b5d;font-weight:700}.wholesale-result-value{font-size:1.45rem;color:#087b34;font-weight:900;margin-top:5px;font-variant-numeric:tabular-nums}
 .footer{margin-top:36px;background:#2d180d;border-radius:22px;padding:25px;text-align:center;color:#f8e8c9}.footer strong{color:#ffd66d;font-size:1.2rem}
 div[data-testid="stMetric"]{background:linear-gradient(145deg,#fff,#fff7e6);border:1px solid #e3c88f;border-radius:18px;padding:16px;box-shadow:0 7px 18px rgba(83,48,14,.06)}div[data-testid="stMetricValue"]{color:#4c2d18;font-weight:850}[data-testid="stDataFrame"]{border:2px solid #dfc38a;border-radius:18px;overflow:hidden;box-shadow:0 9px 24px rgba(83,48,14,.08)}.stButton>button,.stFormSubmitButton>button{background:#7d3b12;color:white;border:0;border-radius:10px;font-weight:700}.stButton>button:hover,.stFormSubmitButton>button:hover{background:#a65316;color:white}
@@ -112,7 +111,6 @@ div[data-testid="stMetric"]{background:linear-gradient(145deg,#fff,#fff7e6);bord
   .product-name{padding:16px}.product-name strong{font-size:1.3rem}.quote{padding:14px 16px}.quote-value{font-size:1.5rem}
   .service-grid,.collection-grid,.weight-grid,.weight-products{grid-template-columns:1fr}
   .silver-grid{grid-template-columns:1fr}
-  .intergold-head>div,.intergold-row>div{padding:11px 8px}.intergold-head{font-size:.84rem}.intergold-name{font-size:1rem}.intergold-detail{font-size:.7rem}.intergold-price{font-size:1rem}.intergold-change{font-size:.72rem}
   .old-summary-grid{grid-template-columns:1fr}.old-summary-value{font-size:1.8rem}.old-summary-card.highlight .old-summary-value{font-size:2.1rem}
   .service-card,.collection-card{min-height:0;padding:16px}.weight-card{padding:14px}.weight-title{align-items:flex-start;gap:8px}
   .weight-pair{font-size:.9rem}.weight-pair strong{white-space:nowrap}
@@ -139,16 +137,6 @@ def official_price():
 @st.cache_data(ttl=30, show_spinner=False)
 def silver_price():
     return latest_silver(), datetime.now(ZoneInfo("Asia/Bangkok"))
-
-
-@st.cache_resource(show_spinner=False)
-def intergold_live_feed():
-    return IntergoldLiveFeed()
-
-
-@st.cache_data(ttl=2, show_spinner=False)
-def intergold_price(_feed):
-    return latest_intergold(_feed), datetime.now(ZoneInfo("Asia/Bangkok"))
 
 
 def money(value):
@@ -276,11 +264,178 @@ def wholesale_svg(frame, timestamp_text, with_price=False):
     return "".join(parts).encode("utf-8")
 
 
-def wholesale_svg_zip_bytes(plain, priced, timestamp_text):
+def wholesale_jpg_bytes(frame, timestamp_text, with_price=False):
+    """Render an export sheet as a high-quality JPEG without SVG/Cairo."""
+    from PIL import Image, ImageDraw, ImageFont, features
+
+    has_raqm = bool(features.check("raqm"))
+    language_kwargs = {"language": "th"} if has_raqm else {}
+
+    thai_font_candidates = (
+        "/usr/share/fonts/truetype/noto/NotoSansThai-Regular.ttf",
+        "/usr/share/fonts/opentype/noto/NotoSansThai-Regular.ttf",
+        "/System/Library/Fonts/Thonburi.ttc",
+        "/Library/Fonts/Arial Unicode.ttf",
+    )
+    thai_bold_candidates = (
+        "/usr/share/fonts/truetype/noto/NotoSansThai-Bold.ttf",
+        "/usr/share/fonts/opentype/noto/NotoSansThai-Bold.ttf",
+        "/System/Library/Fonts/Thonburi.ttc",
+        "/Library/Fonts/Arial Unicode.ttf",
+    )
+    latin_font_candidates = (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/Library/Fonts/Arial.ttf",
+    )
+    latin_bold_candidates = (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        "/Library/Fonts/Arial Bold.ttf",
+    )
+
+    def first_available_font(candidates, size):
+        for path in candidates:
+            try:
+                return ImageFont.truetype(
+                    path,
+                    size=size,
+                    layout_engine=(ImageFont.Layout.RAQM if has_raqm else ImageFont.Layout.BASIC),
+                )
+            except (OSError, ValueError):
+                continue
+        return ImageFont.load_default()
+
+    def load_font(size, bold=False):
+        thai_candidates = thai_bold_candidates if bold else thai_font_candidates
+        latin_candidates = latin_bold_candidates if bold else latin_font_candidates
+        return (
+            first_available_font(thai_candidates, size),
+            first_available_font(latin_candidates, size),
+        )
+
+    scale = 2
+    columns = list(frame.columns)
+    widths = [90, 500, 210] if not with_price else [80, 440, 175, 175, 235, 240]
+    widths = [value * scale for value in widths]
+    margin = 35 * scale
+    row_height = 70 * scale
+    header_y = (190 if with_price else 155) * scale
+    width = sum(widths) + margin * 2
+    height = header_y + row_height * (len(frame) + 2) + 100 * scale
+    image = Image.new("RGB", (width, height), "#fffaf1")
+    draw = ImageDraw.Draw(image)
+    title_font = load_font(34 * scale, True)
+    sub_font = load_font(18 * scale)
+    header_font = load_font(17 * scale, True)
+    cell_font = load_font(16 * scale)
+    item_font = load_font(15 * scale)
+    total_font = load_font(19 * scale, True)
+
+    def text_runs(text, fonts):
+        thai_font, latin_font = fonts
+        runs = []
+        for character in str(text):
+            font = thai_font if ("\u0e00" <= character <= "\u0e7f") else latin_font
+            if character.isspace() and runs:
+                font = runs[-1][1]
+            if runs and runs[-1][1] is font:
+                runs[-1] = (runs[-1][0] + character, font)
+            else:
+                runs.append((character, font))
+        return runs
+
+    def mixed_text_size(text, fonts):
+        total_width = 0
+        max_ascent = 0
+        max_descent = 0
+        for run, font in text_runs(text, fonts):
+            total_width += draw.textlength(run, font=font, **language_kwargs)
+            ascent, descent = font.getmetrics()
+            max_ascent = max(max_ascent, ascent)
+            max_descent = max(max_descent, descent)
+        return total_width, max_ascent + max_descent
+
+    def draw_mixed(position, text, fonts, fill):
+        current_x, top = position
+        baseline = top + max(font.getmetrics()[0] for font in fonts)
+        for run, font in text_runs(text, fonts):
+            draw.text(
+                (current_x, baseline),
+                run,
+                font=font,
+                fill=fill,
+                anchor="ls",
+                **language_kwargs,
+            )
+            current_x += draw.textlength(run, font=font, **language_kwargs)
+
+    draw_mixed((margin, 28 * scale), f"{SHOP_NAME} นครปฐม", title_font, "#3d210f")
+    draw_mixed((margin, 78 * scale), f"วันที่และเวลาส่งออก: {timestamp_text}", sub_font, "#5c4b3d")
+    sheet_name = "ใบชั่งพร้อมราคา" if with_price else "ใบชั่งน้ำหนัก"
+    draw_mixed((margin, 110 * scale), sheet_name, sub_font, "#5c4b3d")
+    if with_price:
+        association = "สมาคมรับซื้อ ฿{:,.2f}  |  สมาคมขายออก ฿{:,.2f}".format(
+            frame.attrs["association_buy"], frame.attrs["association_sell"]
+        )
+        draw_mixed((margin, 142 * scale), association, sub_font, "#5c4b3d")
+
+    def centered_text(box, text, font, fill):
+        left, top, right, bottom = box
+        text_width, text_height = mixed_text_size(text, font)
+        draw_mixed(
+            ((left + right - text_width) / 2, (top + bottom - text_height) / 2),
+            text,
+            font,
+            fill,
+        )
+
+    x = margin
+    for label, column_width in zip(columns, widths):
+        box = (x, header_y, x + column_width, header_y + row_height)
+        draw.rectangle(box, fill="#71350f", outline="#d9bd87", width=2)
+        centered_text(box, str(label), header_font, "#ffffff")
+        x += column_width
+
+    for row_index, (_, row) in enumerate(frame.iterrows(), start=1):
+        y = header_y + row_height * row_index
+        fill = "#ffffff" if row_index % 2 else "#fff4df"
+        x = margin
+        for column_index, (label, column_width) in enumerate(zip(columns, widths)):
+            value = row[label]
+            if isinstance(value, (float, int)):
+                if label == "ลำดับ":
+                    shown = f"{int(value)}"
+                elif label == "หัก (%)":
+                    shown = f"{float(value):.2f}%"
+                elif "น้ำหนัก" in label:
+                    shown = f"{float(value):,.2f}"
+                else:
+                    shown = f"฿{float(value):,.2f}"
+            else:
+                shown = str(value)
+            box = (x, y, x + column_width, y + row_height)
+            draw.rectangle(box, fill=fill, outline="#e5cfaa", width=2)
+            if column_index == 1:
+                draw_mixed((x + 13 * scale, y + 22 * scale), shown, item_font, "#2d241b")
+            else:
+                centered_text(box, shown, cell_font, "#2d241b")
+            x += column_width
+
+    total_y = header_y + row_height * (len(frame) + 1) + 25 * scale
+    draw_mixed(
+        (margin, total_y),
+        f"รวมน้ำหนักทั้งหมด: {float(frame['น้ำหนัก (กรัม)'].sum()):,.2f} กรัม",
+        total_font,
+        "#3d210f",
+    )
+    if with_price:
+        total_text = f"รวมราคารับซื้อทั้งหมด: ฿{float(frame['ราคารวม'].sum()):,.2f}"
+        total_width, _ = mixed_text_size(total_text, total_font)
+        draw_mixed((width - margin - total_width, total_y), total_text, total_font, "#3d210f")
+
     output = BytesIO()
-    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("01_ใบชั่งไม่มีราคา.svg", wholesale_svg(plain, timestamp_text, False))
-        archive.writestr("02_ใบชั่งพร้อมราคา.svg", wholesale_svg(priced, timestamp_text, True))
+    image.save(output, format="JPEG", quality=95, optimize=True, subsampling=0)
     return output.getvalue()
 
 
@@ -321,17 +476,16 @@ with st.expander("ตั้งค่าการอัปเดตราคา",
     refresh_col, action_col = st.columns([1.2, .8])
     with refresh_col:
         refresh_label = st.selectbox(
-            "ตรวจราคาสมาคมและ InterGOLD อัตโนมัติ",
+            "ตรวจราคาสมาคมอัตโนมัติ",
             ["ทุก 5 วินาที", "ทุก 10 วินาที", "ทุก 15 วินาที", "ทุก 30 วินาที", "ทุก 1 นาที", "ทุก 5 นาที"],
             index=0,
         )
-        st.caption("แนะนำ 5 วินาทีสำหรับราคาที่วิ่งเร็ว · หน้าเว็บต้องเปิดอยู่ ระบบจึงตรวจทั้งสองแหล่งพร้อมกัน")
+        st.caption("แนะนำ 5 วินาทีสำหรับราคาที่วิ่งเร็ว · หน้าเว็บต้องเปิดอยู่ ระบบจึงตรวจราคาเป็นระยะ")
     with action_col:
-        st.write("ตรวจทั้งสองแหล่งทันทีโดยไม่ต้องรอรอบถัดไป")
-        if st.button("ตรวจราคาทั้งหมดตอนนี้", use_container_width=True):
+        st.write("ตรวจราคาสมาคมทันทีโดยไม่ต้องรอรอบถัดไป")
+        if st.button("ตรวจราคาตอนนี้", use_container_width=True):
             official_price.clear()
             silver_price.clear()
-            intergold_price.clear()
             st.rerun()
 
 refresh_seconds = {"ทุก 5 วินาที": 5, "ทุก 10 วินาที": 10, "ทุก 15 วินาที": 15, "ทุก 30 วินาที": 30, "ทุก 1 นาที": 60, "ทุก 5 นาที": 300}[refresh_label]
@@ -423,7 +577,7 @@ if price:
 else:
     st.info("ส่วนคำนวณราคาจะเปิดใช้งานเมื่อโหลดประกาศราคาล่าสุดได้")
 
-tabs = st.tabs(["ราคาตามน้ำหนัก", "ต้นทุนรับซื้อทองเก่า", "ร้านส่ง", "ราคาเงิน", "ราคา InterGOLD", "คู่มือบริการ", "ข้อมูลร้าน"])
+tabs = st.tabs(["ราคาตามน้ำหนัก", "ต้นทุนรับซื้อทองเก่า", "ร้านส่ง", "ราคาเงิน", "คู่มือบริการ", "ข้อมูลร้าน"])
 
 with tabs[0]:
     st.markdown('<div class="section-title">ราคาแยกตามน้ำหนัก</div>', unsafe_allow_html=True)
@@ -597,7 +751,6 @@ with tabs[2]:
         total_left.metric("รวมน้ำหนักทั้งหมด", f"{total_weight:,.2f} กรัม")
         total_right.metric("รวมราคารับซื้อทั้งหมด", money(total_purchase))
 
-        image_zip_data = wholesale_svg_zip_bytes(plain_sheet, priced_sheet, export_timestamp)
         export_col1, export_col2 = st.columns(2)
         try:
             excel_data = wholesale_xlsx_bytes(plain_sheet, priced_sheet, export_timestamp)
@@ -615,14 +768,34 @@ with tabs[2]:
             export_col1.warning(
                 "ปุ่ม Excel ยังไม่พร้อม: กรุณาอัปโหลด requirements.txt เวอร์ชันล่าสุดแล้ว Reboot app"
             )
-        export_col2.download_button(
-            "ดาวน์โหลดรูปภาพ 2 แผ่น",
-            data=image_zip_data,
-            file_name=f"รูปภาพร้านส่ง_{export_time.strftime('%Y%m%d_%H%M%S')}.zip",
-            mime="application/zip",
-            use_container_width=True,
-        )
-        st.caption("ไฟล์รูปภาพเป็น SVG 2 รูป เปิดด้วย Safari, Chrome หรือโปรแกรมดูรูป แล้วพิมพ์ได้โดยตัวหนังสือไม่แตก")
+        try:
+            plain_jpg = wholesale_jpg_bytes(plain_sheet, export_timestamp, False)
+            priced_jpg = wholesale_jpg_bytes(priced_sheet, export_timestamp, True)
+        except (ImportError, ModuleNotFoundError, OSError):
+            plain_jpg = priced_jpg = None
+
+        if plain_jpg is not None and priced_jpg is not None:
+            export_col2.markdown("**ดาวน์โหลดรูปภาพ JPG**")
+            jpg_col1, jpg_col2 = export_col2.columns(2)
+            jpg_col1.download_button(
+                "ใบชั่งไม่มีราคา",
+                data=plain_jpg,
+                file_name=f"01_ใบชั่งไม่มีราคา_{export_time.strftime('%Y%m%d_%H%M%S')}.jpg",
+                mime="image/jpeg",
+                use_container_width=True,
+            )
+            jpg_col2.download_button(
+                "ใบชั่งพร้อมราคา",
+                data=priced_jpg,
+                file_name=f"02_ใบชั่งพร้อมราคา_{export_time.strftime('%Y%m%d_%H%M%S')}.jpg",
+                mime="image/jpeg",
+                use_container_width=True,
+            )
+            st.caption("บน iPhone/iPad: กดรูปที่ต้องการ แล้วเปิดรูป จากนั้นแตะ Share และเลือก ‘บันทึกรูปภาพ’ เพื่อเก็บเข้าแอป Photos")
+        else:
+            export_col2.warning(
+                "ปุ่ม JPG ยังไม่พร้อม: กรุณาอัปโหลด requirements.txt เวอร์ชันล่าสุดแล้ว Reboot app"
+            )
     else:
         st.info("ตารางร้านส่งจะเปิดเมื่อโหลดราคาสมาคมล่าสุดได้")
 
@@ -646,47 +819,6 @@ with tabs[3]:
         st.link_button("เปิดหน้าอ้างอิงราคาเงิน KPT", "https://kpt.in.th/silverprice.php")
 
 with tabs[4]:
-    st.markdown('<div class="section-title">ราคา InterGOLD</div><div class="section-note">ราคาที่เผยแพร่บนหน้าเว็บไซต์ InterGOLD โดยตรง · แสดงทั้งราคาทอง 99.99%, 96.5%, สมาคมฯ, Gold Spot และค่าเงินบาท</div>', unsafe_allow_html=True)
-    try:
-        intergold, intergold_checked_at = intergold_price(intergold_live_feed())
-        intergold_age = max(
-            0,
-            int((intergold_checked_at - intergold["timestamp"].to_pydatetime()).total_seconds()),
-        )
-        intergold_rows = []
-        for row in intergold["rows"]:
-            cells = []
-            for side in ("buy", "sell"):
-                value = row[side]
-                diff = float(row[f"{side}_diff"] or 0)
-                direction = "up" if diff > 0 else "down" if diff < 0 else ""
-                arrow = "▲ " if diff > 0 else "▼ " if diff < 0 else ""
-                shown = "—" if value is None else (f"{value:,.2f}" if row["name"] in {"Gold Spot", "ค่าเงินบาท"} else f"{value:,.0f}")
-                cells.append(
-                    f'<div><div class="intergold-price {direction}">{arrow}{shown}</div>'
-                    f'<div class="intergold-change {direction}">{diff:+,.2f}</div></div>'
-                )
-            intergold_rows.append(
-                '<div class="intergold-row">'
-                f'<div><div class="intergold-name">{escape(row["name"])}</div><div class="intergold-detail">{escape(row["detail"])}</div></div>'
-                + ''.join(cells) + '</div>'
-            )
-        st.markdown(
-            '<section class="intergold-board"><div class="intergold-head"><div>ประเภท</div><div>รับซื้อ</div><div>ขายออก</div></div>'
-            + ''.join(intergold_rows) + '</section>'
-            f'<div class="intergold-meta">ราคาสด InterGOLD อัปเดต {intergold["timestamp"].strftime("%d/%m/%Y %H:%M:%S น.")} · '
-            f'หน้าเว็บตรวจล่าสุด {intergold_checked_at.strftime("%d/%m/%Y %H:%M:%S น.")} · ข้อมูลช้า {intergold_age} วินาที</div>',
-            unsafe_allow_html=True,
-        )
-        if intergold["market_open"] and intergold_age > 30:
-            st.warning("ราคาสด InterGOLD ขาดการอัปเดตเกิน 30 วินาที กรุณาตรวจหน้าเว็บต้นทางก่อนยืนยันราคา")
-        st.link_button("เปิดหน้าเว็บไซต์ InterGOLD", intergold["source"])
-        st.caption("รับข้อมูลจาก Socket.IO ชุดเดียวกับหน้า InterGOLD โดยตรง · ควรตรวจสอบเวลาอัปเดตก่อนยืนยันรายการซื้อขาย")
-    except Exception as exc:
-        st.warning(f"ขณะนี้ยังดึงราคาจาก InterGOLD ไม่ได้: {exc}")
-        st.link_button("เปิดหน้าเว็บไซต์ InterGOLD", "https://www.intergold.co.th/")
-
-with tabs[5]:
     st.markdown('<div class="section-title">คู่มือช่วยพนักงานแนะนำสินค้า</div>', unsafe_allow_html=True)
     st.markdown("""
     <div class="collection-grid">
@@ -701,7 +833,7 @@ with tabs[5]:
       <div class="service-card"><div class="service-icon">▣</div><h4>ประเมินวงเงิน</h4><p>ประเมินเบื้องต้นจากราคารับซื้อ น้ำหนัก คุณภาพ และเงื่อนไขของร้าน</p></div>
     </div>""", unsafe_allow_html=True)
 
-with tabs[6]:
+with tabs[5]:
     st.markdown('<div class="section-title">ข้อมูลร้านและขั้นตอนก่อนยืนยันราคา</div>', unsafe_allow_html=True)
     info, checklist = st.columns([.85, 1.15])
     with info:
@@ -719,4 +851,4 @@ with tabs[6]:
         st.write("**ราคารับซื้อและจำนำ:** ต้องตรวจเปอร์เซ็นต์ น้ำหนัก สภาพ เอกสาร และเงื่อนไขของร้านก่อนยืนยัน")
 
 footer_time = checked_at.strftime('%d/%m/%Y %H:%M:%S น.') if checked_at else "ยังตรวจข้อมูลไม่สำเร็จ"
-st.markdown(f"""<footer class="footer"><strong>{SHOP_NAME} · ระบบภายในร้าน</strong><br>ตรวจราคาสมาคมและ InterGOLD อัตโนมัติพร้อมกันเมื่อเปิดหน้านี้ไว้<br><small>หน้าเว็บตรวจข้อมูลล่าสุด {footer_time}</small></footer>""", unsafe_allow_html=True)
+st.markdown(f"""<footer class="footer"><strong>{SHOP_NAME} · ระบบภายในร้าน</strong><br>ตรวจราคาสมาคมอัตโนมัติเมื่อเปิดหน้านี้ไว้<br><small>หน้าเว็บตรวจข้อมูลล่าสุด {footer_time}</small></footer>""", unsafe_allow_html=True)
